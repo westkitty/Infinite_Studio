@@ -1,6 +1,6 @@
 # Samsung Galaxy Tab S9 Ultra — Physical Device QA Script
 
-> **CRITICAL EXECUTION NOTICE:** Physical Samsung Galaxy Tab S9 Ultra hardware tests are **NOT RUN (`NOT_RUN_NO_DEVICE`)** in the AI Studio cloud sandbox. Robolectric SDK 35 unit tests verify `MotionEvent` routing logic synthetically, **not** physical S-Pen digitizer latency, palm rejection ergonomics, display color accuracy, or 120 Hz frame pacing.
+> **CURRENT EXECUTION NOTICE (2026-12-01):** Physical Samsung Galaxy Tab S9 Ultra hardware tests remain **NOT RUN** for this checkout. ADB sees an authorized SM-X910, but Mobile Dev cannot start its Android panel on this Mac without full Xcode. The validation APK was not installed. Robolectric SDK 35 tests exercise synthetic `MotionEvent` routing, not physical S-Pen digitizer latency, palm rejection ergonomics, display color accuracy, or 120 Hz frame pacing. The table below retains the original cloud-sandbox statuses as historical entries.
 
 ---
 
@@ -13,7 +13,7 @@
 ## Pre-Test Setup (Physical Device via USB)
 1. Build and install debug APK:
    ```bash
-   gradle assembleDebug
+   ./gradlew assembleDebug
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 2. Verify offline operation first: enable **Airplane Mode** on tablet before starting tests `D01`–`D08`.

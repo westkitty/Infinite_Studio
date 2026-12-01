@@ -23,12 +23,16 @@ Native Kotlin + Jetpack Compose + Material 3 creative studio engineered for **Sa
 
 ### Android App
 ```bash
-# Compile debug APK cleanly (always use system gradle; do not use ./gradlew)
-gradle assembleDebug
+# JDK 21 and Android SDK 36 are required. The pinned wrapper downloads Gradle 9.3.1.
+./gradlew assembleDebug
 
-# Execute local Robolectric SDK 35 + Native Graphics unit, UI, & credential-boundary suite (26/26)
-gradle :app:testDebugUnitTest
+# Execute local Robolectric SDK 35, drawing, document, UI, and credential tests
+./gradlew :app:testDebugUnitTest
 ```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk` with package ID `com.aistudio.infinitestudio.kqvxzm.validation`. It can coexist with an existing Infinite Studio install; release signing remains an explicit future delivery step.
+
+The `Android debug APK` GitHub Actions workflow builds and tests this branch on Ubuntu, then uploads the APK and its SHA-256 checksum as a run artifact. Download it from the workflow run's **Artifacts** section; it is a debug build, not a published release.
 
 ### Offline Sample Project
 Open **Project Vault** (folder icon in top bar) -> tap **Load Offline Sample (One Mark, Three Futures)** -> confirm to inspect a full multi-layer canvas with Futures study, protected constraint, vector speech balloon, material pass, branch fork, recipe results, and timeline frames.
@@ -43,6 +47,6 @@ Binds strictly to `127.0.0.1:8787` in `MOCK_DETERMINISTIC` mode by default. All 
 ---
 
 ## Known Environment & Scope Limitations
-- **Physical Tab S9 Ultra Hardware & Interactive Emulator `framestats`:** Real Wacom EMR pressure curves, air hover, resting-palm ergonomics, and 120 Hz frame pacing (`dumpsys gfxinfo framestats`) could not be executed in the AI Studio cloud build sandbox (which exposes no ADB shell or interactive device control; `TAB_S9_ULTRA_DEVICE_QA.md` marks `D01`–`D09` as `NOT_RUN_NO_DEVICE`).
+- **Physical Tab S9 Ultra Hardware & Interactive Emulator `framestats`:** Real Wacom EMR pressure curves, air hover, resting-palm ergonomics, and 120 Hz frame pacing (`dumpsys gfxinfo framestats`) have not been executed for this checkout. See `TAB_S9_ULTRA_DEVICE_QA.md` for the separate device script.
 - **Paid Cloud Inference:** `ProviderMode.OFFLINE_LOCAL_ONLY` is the default, and `OPENAI_API_KEY` has been completely eliminated from the Android client. External provider workflows are verified offline through `OfflineMockProviderAdapter`, JVM loopback socket tests, and `companion/test_companion.py`.
 - **Launcher / Repository Notes:** This workspace contains the rewritten single-module native Android project, companion service (`companion/`), schemas/fixtures (`schema/`), and contract documentation. Upstream web baseline `original_source.html` remains preserved on GitHub `main` (`westkitty/Infinite_Studio`).

@@ -1,5 +1,9 @@
 # Handoff for Independent Audit & Repair (`HANDOFF_FOR_CHATGPT.md`)
 
+## Current local checkout note — 2026-12-01
+
+The active source is the working tree at `/Users/andrew/Infinite_Studio`, cloned from `westkitty/Infinite_Studio` `main` at `85945dc800cca5fbe69c18ab1f6fed98a8eda66f` and modified locally. Use JDK 21 and `./gradlew assembleDebug :app:testDebugUnitTest`; the wrapper pins Gradle 9.3.1 and standard Android debug signing needs no root `debug.keystore`. The debug APK has the isolated `.validation` package suffix. The current run passed 37 JVM tests; see the 2026-12-01 section of `QA_EVIDENCE.md`. The older source ZIPs, artifact hashes, keystore instructions, and cloud runtime claims below are historical and do not describe these uncommitted fixes. No current APK was installed or launched on the connected tablet. No publication occurred.
+
 ## 1. Project Identity & Baseline Context
 - **Product:** Infinite Studio — The Futures Table (Native Android · Living Workshop Uplift)
 - **Package / App ID:** `namespace = "com.example"`, `applicationId = "com.aistudio.infinitestudio.kqvxzm"`

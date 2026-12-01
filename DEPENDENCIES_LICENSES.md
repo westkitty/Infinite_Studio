@@ -7,6 +7,7 @@ All dependency versions are pinned explicitly in `gradle/libs.versions.toml` (ze
 | Component | Version | License / Source |
 |---|---|---|
 | Android Gradle Plugin (`agp`) | `9.1.1` | Apache-2.0 (Google) |
+| Gradle wrapper | `9.3.1` (SHA-256 pinned) | Apache-2.0 (Gradle) |
 | Kotlin (`kotlin`) | `2.2.21` | Apache-2.0 (JetBrains) |
 | Java / JVM Target | JDK `21` | GPL-2.0 w/ CPE |
 | Compile / Target SDK | Android API `36` (`minSdk = 26`) | Android SDK |

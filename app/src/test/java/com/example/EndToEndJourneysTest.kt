@@ -8,6 +8,8 @@ import com.example.document.CanonicalDocument
 import com.example.document.ConstraintKind
 import com.example.document.DocumentArchiveCodec
 import com.example.document.DocumentLayer
+import com.example.document.DocumentCommand
+import com.example.document.TransactionEngine
 import com.example.document.MaterialRegion
 import com.example.document.SelectionMaskRecord
 import com.example.document.Vec2
@@ -80,6 +82,46 @@ class EndToEndJourneysTest {
         val exportBmp = storage.renderExportPreview(reopened, renderer)
         assertTrue(exportBmp.width > 0 && exportBmp.height > 0)
         exportBmp.recycle()
+    }
+
+    @Test
+    fun `J01 layer edits and painted pixels survive save and reopen`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val storage = ProjectStorageManager(context)
+        val renderer = SparseTileRenderer()
+        val history = TransactionEngine(seedCanvasWithArtwork(renderer))
+        val originalHash = history.current().layers.single().pixelContentHash()
+
+        history.commit(DocumentCommand("Add ink layer") { doc ->
+            doc.copy(
+                layers = doc.layers + DocumentLayer(id = "ink", name = "Ink"),
+                activeLayerId = "ink"
+            )
+        })
+        history.commit(DocumentCommand("Paint ink layer") { doc ->
+            TileBrushEngine.commitStrokeToDocument(
+                doc, renderer, "ink",
+                listOf(Vec2(-80f, 50f) to 0.8f, Vec2(70f, 90f) to 0.9f),
+                TileBrushEngine.StrokeRenderParams(
+                    StudioTool.INK, Color.RED,
+                    TileBrushEngine.defaultPresetForTool(StudioTool.INK, 12f),
+                    SymmetryMode.NONE, null
+                )
+            )
+        })
+        history.commit(DocumentCommand("Hide sketch and reorder") { doc ->
+            doc.copy(layers = listOf(doc.layers[1], doc.layers[0].copy(visible = false)))
+        })
+
+        val beforeSave = history.current()
+        assertTrue(storage.saveLocalDraftAtomic(beforeSave).isSuccess)
+        val reopened = storage.loadLocalDraft().getOrThrow()
+        assertEquals(listOf("ink", "sketch"), reopened.layers.map { it.id })
+        assertFalse(reopened.layers.last().visible)
+        assertEquals("ink", reopened.activeLayerId)
+        assertEquals(originalHash, reopened.layers.last().pixelContentHash())
+        assertEquals(beforeSave.layers.first().pixelContentHash(), reopened.layers.first().pixelContentHash())
+        assertEquals(beforeSave.documentContentHash(), reopened.documentContentHash())
     }
 
     @Test

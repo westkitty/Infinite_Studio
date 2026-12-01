@@ -1,5 +1,17 @@
 # QA Evidence — Infinite Studio Native Android (Living Workshop Uplift)
 
+## Local checkout check — 2026-12-01
+
+- Restored the empty `/Users/andrew/Infinite_Studio` directory from `westkitty/Infinite_Studio` `main` at `85945dc800cca5fbe69c18ab1f6fed98a8eda66f`. The Nov 15 Drive native Android contract is the requirements reference. Changes below remain local and uncommitted.
+- First `assembleDebug :app:testDebugUnitTest` attempt failed at `:app:validateSigningDebug`: root `debug.keystore` was absent. The Gradle config now uses Android's standard debug signing and assigns debug builds the isolated `.validation` application ID suffix.
+- `JAVA_HOME` pointing to Homebrew JDK 21, `ANDROID_SDK_ROOT` set, and `./gradlew assembleDebug :app:testDebugUnitTest --no-daemon`: **BUILD SUCCESSFUL**. Gradle wrapper 9.3.1 downloaded with pinned SHA-256. JUnit XML: **37 tests, 0 failures, 0 errors, 0 skipped**. This includes `EndToEndJourneysTest` J01 layer ordering, visibility, paint pixels, save/reopen document hash; and `DraftRecoveryTest` startup draft preservation.
+- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`, 19,444,455 bytes, SHA-256 `14fbaa5dfd156ecc1f53450be7167e69940f8e2eae0f1f8222897fa431ca8367`, package `com.aistudio.infinitestudio.kqvxzm.validation`. APK was **not installed or launched**.
+- Runtime and device journey: **UNRUN**. ADB listed an authorized SM-X910 tablet, but Mobile Dev refused to start its Android panel because this Mac lacks a full Xcode installation. The existing non-validation package on that tablet was preserved. Physical S-Pen, palm, hover, frame pacing, and Android Storage Access Framework tap-through checks remain unrun.
+- The startup recovery test confirms that a pending draft remains on disk during a fresh ViewModel start. Autosave after an explicit project replacement was not established by Robolectric and requires a live runtime check.
+- No commit, push, server deployment, or paid inference. The checked-in source ZIPs are older artifacts and do not contain these local fixes.
+
+The sections below are the original November 15 cloud-sandbox receipts; their APK hash, test count, and no-device statement describe that earlier environment.
+
 **Date:** 2026-11-15  
 **Environment:** Cloud Linux Android Build Sandbox (JDK 21, AGP 9.1.1, Kotlin 2.2.21, Gradle 9.3.1, `compileSdk = 36`, `minSdk = 26`, `targetSdk = 36`)  
 **No-Spend / No-Deploy / Zero-Client-Secret Scope:** Zero API keys or `.env` files in the Android client/APK; zero live paid OpenAI calls; zero server deployments; zero upstream `main` branch modifications.

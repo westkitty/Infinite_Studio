@@ -69,11 +69,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val tileRenderer = SparseTileRenderer()
     val storageManager = ProjectStorageManager(application)
     val providerRouter = ProviderRouter()
+    private var startupDraftPending = storageManager.hasRecoverableDraft()
 
     private val transactionEngine = TransactionEngine(createInitialDocument())
     private val livingPreviewEngine = LivingPreviewEngine(viewModelScope, tileRenderer)
 
-    private val _uiState = MutableStateFlow(StudioUiState(document = transactionEngine.current()))
+    private val _uiState = MutableStateFlow(
+        StudioUiState(document = transactionEngine.current(), hasLocalDraft = startupDraftPending)
+    )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     // Active stroke accumulation (fast in-memory list; committed atomically on endPointerAction)
@@ -127,14 +130,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 remainingCompanionCalls = providerRouter.remainingCompanionCalls(),
-                statusBannerText = buildStatusBanner(it.providerMode)
+                statusBannerText = if (startupDraftPending) "Local draft available for recovery" else buildStatusBanner(it.providerMode)
             )
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            val hasDraft = storageManager.hasRecoverableDraft()
-            if (hasDraft) {
-                _uiState.update { it.copy(hasLocalDraft = true) }
-            }
         }
     }
 
@@ -1872,6 +1869,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     // --- Storage, Autosave & Export ---
     private fun queueAutosave(doc: CanonicalDocument) {
+        // A fresh ViewModel starts with a blank canvas. Keep an existing draft intact
+        // until the user recovers it or explicitly replaces it with another project.
+        if (startupDraftPending) return
         autosaveJob?.cancel()
         autosaveJob = viewModelScope.launch {
             delay(2500)
@@ -1914,6 +1914,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             storageManager.openArchiveFromUri(uri).fold(
                 onSuccess = { loaded ->
+                    startupDraftPending = false
                     transactionEngine.resetRoot(loaded)
                     _uiState.update { it.copy(projectStatusMessage = "Loaded archive (${loaded.layers.size} layers preserved).") }
                     showToast("Loaded '${loaded.title}'")
@@ -1930,6 +1931,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             storageManager.loadLocalDraft().fold(
                 onSuccess = { loaded ->
+                    startupDraftPending = false
                     transactionEngine.resetRoot(loaded)
                     _uiState.update { it.copy(projectStatusMessage = "Recovered local draft rev ${loaded.revision}.") }
                 },
@@ -1943,6 +1945,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun createNewBlankCanvas() {
         stopTimelinePlayback()
+        startupDraftPending = false
         transactionEngine.resetRoot(createInitialDocument())
         _uiState.update { it.copy(showProjectDialog = false, viewScale = 1f, viewOffsetX = 0f, viewOffsetY = 0f, transformSession = null, selectedVectorId = null) }
         showToast("New canvas ready")
@@ -1954,6 +1957,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val sample = withContext(Dispatchers.Default) {
                 com.example.document.SampleProjectFactory.buildSignatureDemo(tileRenderer)
             }
+            startupDraftPending = false
             transactionEngine.resetRoot(sample)
             _uiState.update {
                 it.copy(
@@ -1974,6 +1978,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val sample = withContext(Dispatchers.Default) {
                 com.example.document.SampleProjectFactory.buildLivingWorkshopJourney(tileRenderer)
             }
+            startupDraftPending = false
             transactionEngine.resetRoot(sample)
             _uiState.update {
                 it.copy(
