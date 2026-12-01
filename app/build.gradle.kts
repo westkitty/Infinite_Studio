@@ -26,7 +26,7 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".validation"
+            applicationIdSuffix = providers.gradleProperty("infiniteStudioAppSuffix").orElse(".validation").get()
         }
     }
 

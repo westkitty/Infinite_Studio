@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.Box
@@ -176,6 +177,13 @@ private class StudioNativeCanvasView(
     }
 
     private val provisionalSamples = mutableListOf<Pair<Vec2, Float>>()
+    private var provisionalBitmap: Bitmap? = null
+    private var provisionalRenderedSamples = 0
+    private var provisionalScale = Float.NaN
+    private var provisionalOffsetX = Float.NaN
+    private var provisionalOffsetY = Float.NaN
+    private var provisionalParams: TileBrushEngine.StrokeRenderParams? = null
+    private var lastDiagnosticsAt = 0L
     private var shapePreviewStart: PointF? = null
     private var shapePreviewEnd: PointF? = null
     private var hoverWorldPos: PointF? = null
@@ -287,7 +295,25 @@ private class StudioNativeCanvasView(
     override fun onDetachedFromWindow() {
         selectionAnimating = false
         removeCallbacks(marqueeTicker)
+        provisionalBitmap?.recycle()
+        provisionalBitmap = null
+        provisionalRenderedSamples = 0
         super.onDetachedFromWindow()
+    }
+
+    private fun resetProvisionalPreview() {
+        provisionalRenderedSamples = 0
+        provisionalParams = null
+    }
+
+    private fun reportDiagnostics(event: MotionEvent) {
+        val now = SystemClock.uptimeMillis()
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP ||
+            action == MotionEvent.ACTION_CANCEL || now - lastDiagnosticsAt >= 100L) {
+            lastDiagnosticsAt = now
+            onDiagnostics(router.diagnostics)
+        }
     }
 
     private fun ensureScaledDashEffects(viewScale: Float) {
@@ -322,6 +348,7 @@ private class StudioNativeCanvasView(
         onBeginStroke = { sample ->
             val wp = PointF(sample.worldX, sample.worldY)
             provisionalSamples.clear()
+            resetProvisionalPreview()
             gizmoDragMode = CanvasGizmoDrag.NONE
             activeSnapPoint = null
             lastGizmoX = sample.worldX
@@ -463,6 +490,7 @@ private class StudioNativeCanvasView(
         },
         onEndStroke = {
             provisionalSamples.clear()
+            resetProvisionalPreview()
             shapePreviewStart = null
             shapePreviewEnd = null
             activeSnapPoint = null
@@ -485,6 +513,7 @@ private class StudioNativeCanvasView(
         },
         onCancelStroke = {
             provisionalSamples.clear()
+            resetProvisionalPreview()
             shapePreviewStart = null
             shapePreviewEnd = null
             activeSnapPoint = null
@@ -517,7 +546,7 @@ private class StudioNativeCanvasView(
             viewOffsetY = st.viewOffsetY,
             sPenGuardEnabled = st.sPenOnly
         )
-        onDiagnostics(router.diagnostics)
+        reportDiagnostics(event)
         return handled
     }
 
@@ -532,7 +561,7 @@ private class StudioNativeCanvasView(
             viewOffsetY = st.viewOffsetY,
             sPenGuardEnabled = st.sPenOnly
         )
-        onDiagnostics(router.diagnostics)
+        reportDiagnostics(event)
         return handled
     }
 
@@ -566,7 +595,7 @@ private class StudioNativeCanvasView(
             viewOffsetY = state.viewOffsetY
         )
 
-        // 3. Zero-lag provisional stroke overlay before commit
+        // 3. Cache completed preview segments; only the live tail changes each frame.
         if (provisionalSamples.isNotEmpty() && state.activeTool != StudioTool.AI_GUIDANCE) {
             val params = TileBrushEngine.StrokeRenderParams(
                 tool = state.activeTool,
@@ -575,13 +604,52 @@ private class StudioNativeCanvasView(
                 symmetryMode = state.symmetryMode,
                 activeMask = state.activeSelectionMask
             )
-            TileBrushEngine.renderStrokeOnCanvas(
-                canvas = canvas,
-                canvasBounds = state.document.bounds,
-                worldPoints = provisionalSamples,
-                params = params,
-                alphaLock = false
-            )
+            val bitmap = provisionalBitmap?.takeIf { !it.isRecycled && it.width == width && it.height == height }
+                ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                    provisionalBitmap?.recycle()
+                    provisionalBitmap = it
+                    resetProvisionalPreview()
+                }
+            val rebuild = provisionalRenderedSamples > provisionalSamples.size ||
+                provisionalScale != scale || provisionalOffsetX != state.viewOffsetX ||
+                provisionalOffsetY != state.viewOffsetY || provisionalParams != params ||
+                (provisionalRenderedSamples == 1 && provisionalSamples.size > 1)
+            if (rebuild) {
+                bitmap.eraseColor(Color.TRANSPARENT)
+                provisionalRenderedSamples = 0
+            }
+            if (provisionalRenderedSamples < provisionalSamples.size) {
+                val previewCanvas = Canvas(bitmap)
+                previewCanvas.translate(vw / 2f + state.viewOffsetX, vh / 2f + state.viewOffsetY)
+                previewCanvas.scale(scale, scale)
+                TileBrushEngine.renderStrokeOnCanvas(
+                    canvas = previewCanvas,
+                    canvasBounds = state.document.bounds,
+                    worldPoints = provisionalSamples,
+                    params = params,
+                    alphaLock = false,
+                    segmentStartIndex = max(1, provisionalRenderedSamples),
+                    renderTail = false
+                )
+                provisionalRenderedSamples = provisionalSamples.size
+                provisionalScale = scale
+                provisionalOffsetX = state.viewOffsetX
+                provisionalOffsetY = state.viewOffsetY
+                provisionalParams = params
+            }
+            val worldLeft = (-vw / 2f - state.viewOffsetX) / scale
+            val worldTop = (-vh / 2f - state.viewOffsetY) / scale
+            canvas.drawBitmap(bitmap, null, RectF(worldLeft, worldTop, worldLeft + vw / scale, worldTop + vh / scale), null)
+            if (provisionalSamples.size > 1) {
+                TileBrushEngine.renderStrokeOnCanvas(
+                    canvas = canvas,
+                    canvasBounds = state.document.bounds,
+                    worldPoints = provisionalSamples,
+                    params = params,
+                    alphaLock = false,
+                    segmentStartIndex = provisionalSamples.size
+                )
+            }
         }
 
         // 4. Origin Crosshair

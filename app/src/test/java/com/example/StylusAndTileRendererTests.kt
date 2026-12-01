@@ -1,6 +1,8 @@
 package com.example
 
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.RectF
 import android.view.MotionEvent
 import com.example.document.CanonicalDocument
@@ -27,6 +29,42 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StylusAndTileRendererTests {
+
+    @Test
+    fun `incremental preview matches full stroke pixels`() {
+        val bounds = DocumentBounds(minX = 0f, minY = 0f, width = 256, height = 256)
+        val points = listOf(
+            Vec2(20f, 25f) to 0.4f,
+            Vec2(50f, 55f) to 0.7f,
+            Vec2(90f, 68f) to 0.9f,
+            Vec2(130f, 110f) to 0.55f,
+            Vec2(180f, 145f) to 0.8f
+        )
+        for (tool in listOf(StudioTool.INK, StudioTool.PENCIL, StudioTool.MARKER, StudioTool.WATERCOLOR)) {
+            val params = TileBrushEngine.StrokeRenderParams(
+                tool, Color.BLUE, TileBrushEngine.defaultPresetForTool(tool, 12f), SymmetryMode.NONE, null
+            )
+            val full = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            TileBrushEngine.renderStrokeOnCanvas(Canvas(full), bounds, points, params, false)
+
+            val incremental = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            for (end in 2..points.size) {
+                TileBrushEngine.renderStrokeOnCanvas(
+                    Canvas(incremental), bounds, points.take(end), params, false,
+                    segmentStartIndex = if (end == 2) 1 else end - 1, renderTail = false
+                )
+            }
+            TileBrushEngine.renderStrokeOnCanvas(
+                Canvas(incremental), bounds, points, params, false,
+                segmentStartIndex = points.size
+            )
+            val a = IntArray(256 * 256)
+            val b = IntArray(256 * 256)
+            full.getPixels(a, 0, 256, 0, 0, 256, 256)
+            incremental.getPixels(b, 0, 256, 0, 0, 256, 256)
+            org.junit.Assert.assertArrayEquals(tool.name, a, b)
+        }
+    }
 
     @Test
     fun `stylus input router distinguishes stylus touch eraser and consumes historical batched samples`() {

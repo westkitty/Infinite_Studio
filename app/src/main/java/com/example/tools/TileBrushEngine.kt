@@ -204,7 +204,9 @@ object TileBrushEngine {
         canvasBounds: DocumentBounds,
         worldPoints: List<Pair<Vec2, Float>>,
         params: StrokeRenderParams,
-        alphaLock: Boolean
+        alphaLock: Boolean,
+        segmentStartIndex: Int = 1,
+        renderTail: Boolean = true
     ) {
         if (worldPoints.isEmpty()) return
         canvas.save()
@@ -229,9 +231,13 @@ object TileBrushEngine {
                 val lp = worldToLocal(canvasBounds, wp.x, wp.y)
                 drawSingleDab(canvas, lp.x, lp.y, p, params.tool, preset, effectiveOpacity, r, g, b, alphaLockXfer, clearXfer)
             } else {
-                var prev = worldPoints[0].first
-                var lastMid = prev
-                for (i in 1 until worldPoints.size) {
+                val start = segmentStartIndex.coerceIn(1, worldPoints.size)
+                var prev = worldPoints[start - 1].first
+                var lastMid = if (start == 1) prev else {
+                    val before = worldPoints[start - 2].first
+                    Vec2((before.x + prev.x) / 2f, (before.y + prev.y) / 2f)
+                }
+                for (i in start until worldPoints.size) {
                     val (curr, rawPressure) = worldPoints[i]
                     val pressure = rawPressure.coerceIn(0.05f, 1.0f).pow(preset.pressureCurve)
                     val mid = Vec2((prev.x + curr.x) / 2f, (prev.y + curr.y) / 2f)
@@ -254,23 +260,29 @@ object TileBrushEngine {
                     prev = curr
                     lastMid = mid
                 }
-                // Finish final tail to exact end point
-                val (lastPt, lastP) = worldPoints.last()
-                val pLastMid = worldToLocal(canvasBounds, lastMid.x, lastMid.y)
-                val pEnd = worldToLocal(canvasBounds, lastPt.x, lastPt.y)
-                drawSegment(
-                    canvas = canvas,
-                    p1 = pEnd,
-                    mid1 = pLastMid,
-                    mid2 = pEnd,
-                    pressure = lastP.coerceIn(0.05f, 1.0f).pow(preset.pressureCurve),
-                    tool = params.tool,
-                    preset = preset,
-                    effectiveOpacity = effectiveOpacity,
-                    r = r, g = g, b = b,
-                    alphaLockXfer = alphaLockXfer,
-                    clearXfer = clearXfer
-                )
+                if (renderTail) {
+                    // A live tail stays separate from the cached prefix, so it is never overpainted.
+                    val (lastPt, lastP) = worldPoints.last()
+                    val tailStart = if (start == worldPoints.size) {
+                        val before = worldPoints[worldPoints.size - 2].first
+                        Vec2((before.x + lastPt.x) / 2f, (before.y + lastPt.y) / 2f)
+                    } else lastMid
+                    val pLastMid = worldToLocal(canvasBounds, tailStart.x, tailStart.y)
+                    val pEnd = worldToLocal(canvasBounds, lastPt.x, lastPt.y)
+                    drawSegment(
+                        canvas = canvas,
+                        p1 = pEnd,
+                        mid1 = pLastMid,
+                        mid2 = pEnd,
+                        pressure = lastP.coerceIn(0.05f, 1.0f).pow(preset.pressureCurve),
+                        tool = params.tool,
+                        preset = preset,
+                        effectiveOpacity = effectiveOpacity,
+                        r = r, g = g, b = b,
+                        alphaLockXfer = alphaLockXfer,
+                        clearXfer = clearXfer
+                    )
+                }
             }
 
             canvas.restore()
